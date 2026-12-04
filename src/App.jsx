@@ -9,7 +9,6 @@ import {
   STYLES,
 } from './badge.js';
 import { parseReport, defaultMessage, formatScore } from './report.js';
-import { AGENT_INSTRUCTIONS, AGENT_TOOLS } from './agent-instructions.js';
 
 const API = '/api/doc';
 const SWATCHES = ['brightgreen', 'green', 'yellow', 'orange', 'red', 'blue', 'lightgrey'];
@@ -29,7 +28,6 @@ export default function App() {
   const [badges, setBadges] = useState([]);
   const [rev, setRev] = useState(0);
   const [status, setStatus] = useState('…');
-  const [agent, setAgent] = useState({ supported: false, tools: [] });
 
   const saveTimer = useRef(null);
   // Latest render's values and setters, so the WebMCP tools (registered once) never read stale state.
@@ -61,10 +59,7 @@ export default function App() {
     const mc =
       (typeof document !== 'undefined' && document.modelContext) ||
       (typeof navigator !== 'undefined' && navigator.modelContext);
-    if (!mc || typeof mc.registerTool !== 'function') {
-      setAgent({ supported: false, tools: [] });
-      return;
-    }
+    if (!mc || typeof mc.registerTool !== 'function') return;
     const ac = new AbortController();
     const reg = (tool) => {
       try {
@@ -150,7 +145,6 @@ export default function App() {
         return { content: [{ type: 'text', text: 'saved' }] };
       },
     });
-    setAgent({ supported: true, tools: AGENT_TOOLS.map((t) => t.name) });
     return () => ac.abort();
   }, []);
 
@@ -507,38 +501,6 @@ export default function App() {
                 </li>
               ))}
             </ul>
-          </div>
-
-          <div className="card">
-            <h2>For agents</h2>
-            <p className="hint">
-              This page publishes its actions as <strong>WebMCP</strong> tools on{' '}
-              <code>document.modelContext</code>
-              {agent.supported
-                ? ` — ${agent.tools.length} registered, discoverable with getTools().`
-                : ' — not available in this browser (needs Chrome with the WebMCP flag).'}{' '}
-              The same guide is served at{' '}
-              <a href="/llms.txt" target="_blank" rel="noreferrer">
-                /llms.txt
-              </a>
-              .
-            </p>
-            <ul className="tools">
-              {AGENT_TOOLS.map((t) => (
-                <li key={t.name}>
-                  <code>{t.name}</code>
-                  <span>{t.description}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="row">
-              <button className="btn" onClick={() => copy(AGENT_INSTRUCTIONS, 'agent')}>
-                {copied === 'agent' ? 'Copied ✓' : 'Copy agent guide'}
-              </button>
-              <a className="btn ghost" href="/llms.txt" target="_blank" rel="noreferrer">
-                Open /llms.txt
-              </a>
-            </div>
           </div>
         </section>
       </main>
