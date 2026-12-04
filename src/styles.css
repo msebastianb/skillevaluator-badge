@@ -6,7 +6,6 @@
   --card: rgba(255, 255, 255, 0.72);
   --bg: #f6f7fb;
   --ok: #15876b;
-  --warn: #c9862a;
   --err: #de5b4c;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
 }
@@ -70,16 +69,11 @@ body {
   backdrop-filter: blur(14px);
 }
 
-.status[data-state='saved'],
-.status[data-state='loaded'] {
+.status[data-state='saved'] {
   color: var(--ok);
 }
-.status[data-state='error'],
-.status[data-state='another tab saved — reload'] {
+.status[data-state='error'] {
   color: var(--err);
-}
-.status[data-state='saving'] {
-  color: var(--warn);
 }
 
 .grid {
