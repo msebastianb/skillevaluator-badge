@@ -10,7 +10,7 @@ import {
 } from './badge.js';
 import { parseReport, defaultMessage, formatScore } from './report.js';
 
-const API = '/api/doc';
+const STORAGE_KEY = 'skillevaluator-badge:v1';
 const SWATCHES = ['brightgreen', 'green', 'yellow', 'orange', 'red', 'blue', 'lightgrey'];
 
 export default function App() {
@@ -26,8 +26,7 @@ export default function App() {
   const [tab, setTab] = useState('url');
   const [copied, setCopied] = useState('');
   const [badges, setBadges] = useState([]);
-  const [rev, setRev] = useState(0);
-  const [status, setStatus] = useState('…');
+  const [status, setStatus] = useState('local');
 
   const saveTimer = useRef(null);
   // Latest render's values and setters, so the WebMCP tools (registered once) never read stale state.
@@ -37,20 +36,14 @@ export default function App() {
     setLabel, setMessage, setColor, setStyle, saveBadge, loadReport, useBadge,
   };
 
-  // Load the saved badges once.
+  // Load the saved badges from localStorage. No server: the badge is generated in the browser.
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch(API);
-        if (res.status === 204) return setStatus('empty');
-        const j = await res.json();
-        setBadges(Array.isArray(j.badges) ? j.badges : []);
-        setRev(j.rev || 0);
-        setStatus('loaded');
-      } catch {
-        setStatus('offline');
-      }
-    })();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      setBadges(raw ? JSON.parse(raw) : []);
+    } catch {
+      setStatus('error');
+    }
   }, []);
 
   // WebMCP: publish this page's actions as tools an in-browser agent can discover and call, instead
@@ -148,26 +141,18 @@ export default function App() {
     return () => ac.abort();
   }, []);
 
-  // Debounced save; a 409 means another tab wrote first, so this tab stops autosaving.
-  function persist(nextBadges, nextRev = rev) {
+  // Debounced write to localStorage.
+  function persist(nextBadges) {
     clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(async () => {
-      setStatus('saving');
+    saveTimer.current = setTimeout(() => {
       try {
-        const res = await fetch(API, {
-          method: 'PUT',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ badges: nextBadges, rev: nextRev }),
-        });
-        if (res.status === 409) return setStatus('another tab saved — reload');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const j = await res.json();
-        setRev(j.rev);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextBadges));
         setStatus('saved');
+        setTimeout(() => setStatus('local'), 1200);
       } catch {
         setStatus('error');
       }
-    }, 500);
+    }, 300);
   }
 
   const svg = useMemo(

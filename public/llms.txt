@@ -1,0 +1,75 @@
+# skillevaluator-badge — agent guide
+
+> Local, static web app that turns a SkillEvaluator report into a shields.io-style badge.
+> No server, no API: the badge is generated in the browser and saved to localStorage.
+
+## What this app is for
+
+Given a SkillEvaluator JSON report, produce a badge for a README. The badge is a pure function of
+three fields, so you rarely need the UI.
+
+## The fast path (no browser)
+
+From the report's `quality_summary[0]`:
+
+| Field | Source | Rule |
+| :--- | :--- | :--- |
+| label | constant | `SkillEvaluator` (or the skill name) |
+| message | grade + overall_score | `"<grade> <score>/100"`, e.g. `A 100/100` |
+| color | grade | A brightgreen, B green, C yellow, D orange, F red |
+
+Markdown line:
+
+```markdown
+[![SkillEvaluator](https://img.shields.io/badge/<label>-<message>-<color>)](<link>)
+```
+
+shields.io path escaping: space -> `_`, `_` -> `__`, `-` -> `--`, everything else percent-encoded
+(so `/` -> `%2F`). Worked example, score 100 grade A:
+
+```markdown
+[![SkillEvaluator](https://img.shields.io/badge/SkillEvaluator-A_100%2F100-brightgreen)](https://github.com/msebastianb/SkillEvaluator)
+```
+
+## Get the report
+
+```bash
+skillevaluator quality-check <skill-dir> -r json -o <report-dir>
+# read <report-dir>/skillevaluator-quality.json -> quality_summary[0].{skill_name, overall_score, grade}
+```
+
+## WebMCP tools (drive the app from the browser)
+
+If the browser supports WebMCP (Chrome, behind the flag), this page registers tools on
+`document.modelContext`. Discover them with `await document.modelContext.getTools()`:
+
+| Tool | Input | Returns |
+| :--- | :--- | :--- |
+| `get_badge_url` | `{ score, grade, label?, link? }` | the shields.io URL and Markdown line |
+| `parse_report` | `{ json }` | `{ skill, score, grade }` from a report |
+| `set_badge` | `{ label?, message?, color?, style? }` | updates the on-screen badge |
+| `list_saved_badges` | `{}` | the saved badges |
+| `save_current_badge` | `{}` | saves the current badge |
+
+## The badge logic, as a module
+
+`src/badge.js` is plain ES modules with no build step:
+
+```js
+import { badgeSvg, shieldsUrl, endpointJson, gradeColor } from './src/badge.js';
+shieldsUrl({ label: 'SkillEvaluator', message: 'A 100/100', color: gradeColor('A'), style: 'flat' });
+```
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://127.0.0.1:5173
+npm run build      # static files in dist/
+```
+
+## Rules
+
+- Never invent a score or grade: read them from the report.
+- Prefer the shields.io URL in the README (no hosting, no committed file).
+- The score is a snapshot; say so if the badge will go stale.
