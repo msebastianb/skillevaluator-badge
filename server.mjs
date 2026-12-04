@@ -7,6 +7,7 @@ import Fastify from 'fastify';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { AGENT_INSTRUCTIONS } from './src/agent-instructions.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // DATA_DIR is an env var from day one so automated tests can run a second instance on a spare port
@@ -107,6 +108,17 @@ app.post('/api/restore', async (req, reply) => {
 });
 
 app.get('/api/health', async () => ({ ok: true }));
+
+// Agent-facing documentation: /llms.txt (the llmstxt.org convention) and the same text on the API.
+app.get('/llms.txt', async (_req, reply) => {
+  reply.header('content-type', 'text/plain; charset=utf-8');
+  return AGENT_INSTRUCTIONS;
+});
+
+app.get('/api/agent', async (_req, reply) => {
+  reply.header('content-type', 'text/markdown; charset=utf-8');
+  return AGENT_INSTRUCTIONS;
+});
 
 if (PROD) {
   await app.register((await import('@fastify/static')).default, { root: path.join(__dirname, 'dist') });

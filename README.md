@@ -21,6 +21,20 @@ SkillEvaluator scores a skill but ships no badge — its docs leave *badge gener
   - the **endpoint JSON** shields.io consumes, for when the badge is hosted and rendered live.
 - **Saves badges** to a local list (persisted server-side), so a reload keeps them.
 
+## For agents
+
+The app tells agents how to use it, three ways:
+
+- **WebMCP** — the page registers its actions as tools on `document.modelContext`
+  (`get_badge_url`, `parse_report`, `set_badge`, `list_saved_badges`, `save_current_badge`), so an
+  in-browser agent calls them instead of scraping the DOM. Feature-detected; the page works without it.
+  Tools are unregistered on unmount via an `AbortSignal`.
+- **`/llms.txt`** — the agent guide, per the [llmstxt.org](https://llmstxt.org) convention, advertised
+  in the page head with `<link rel="describedby">` and `<link rel="alternate" type="text/markdown">`.
+- **`/api/agent`** — the same guide as `text/markdown`.
+
+The guide's source is `src/agent-instructions.js`, so the running app and the docs cannot drift apart.
+
 ## Run it
 
 ```bash
@@ -50,7 +64,8 @@ mode in dev, `dist/` in production). No build step for the badge logic — it is
 server.mjs        Fastify: /api/doc (GET/PUT), /api/history, /api/restore, /api/health + Vite/static
 src/badge.js      shields.io-compatible SVG renderer, URL builder, endpoint JSON
 src/report.js     SkillEvaluator JSON report parser
-src/App.jsx       the UI: load → configure → preview → copy/download
+src/agent-instructions.js  the agent guide (served at /llms.txt) and the WebMCP tool list
+src/App.jsx       the UI: load → configure → preview → copy/download, plus WebMCP registration
 data/doc.json     saved badges (gitignored; user state)
 ```
 

@@ -9,6 +9,7 @@ import {
   STYLES,
 } from './badge.js';
 import { parseReport, defaultMessage, formatScore } from './report.js';
+import { AGENT_INSTRUCTIONS, AGENT_TOOLS } from './agent-instructions.js';
 
 const API = '/api/doc';
 const SWATCHES = ['brightgreen', 'green', 'yellow', 'orange', 'red', 'blue', 'lightgrey'];
@@ -28,8 +29,15 @@ export default function App() {
   const [badges, setBadges] = useState([]);
   const [rev, setRev] = useState(0);
   const [status, setStatus] = useState('…');
+  const [agent, setAgent] = useState({ supported: false, tools: [] });
 
   const saveTimer = useRef(null);
+  // Latest render's values and setters, so the WebMCP tools (registered once) never read stale state.
+  const live = useRef({});
+  live.current = {
+    label, message, color, labelColor, style, link, report, badges,
+    setLabel, setMessage, setColor, setStyle, saveBadge, loadReport, useBadge,
+  };
 
   // Load the saved badges once.
   useEffect(() => {
@@ -45,6 +53,105 @@ export default function App() {
         setStatus('offline');
       }
     })();
+  }, []);
+
+  // WebMCP: publish this page's actions as tools an in-browser agent can discover and call, instead
+  // of scraping the DOM. Feature-detected; the page works normally when the API is absent.
+  useEffect(() => {
+    const mc =
+      (typeof document !== 'undefined' && document.modelContext) ||
+      (typeof navigator !== 'undefined' && navigator.modelContext);
+    if (!mc || typeof mc.registerTool !== 'function') {
+      setAgent({ supported: false, tools: [] });
+      return;
+    }
+    const ac = new AbortController();
+    const reg = (tool) => {
+      try {
+        // The signal unregisters the tool when the component unmounts (and keeps React StrictMode's
+        // double-mount in dev from registering twice).
+        mc.registerTool(tool, { signal: ac.signal });
+      } catch (e) {
+        console.warn('registerTool failed', tool.name, e);
+      }
+    };
+    reg({
+      name: 'get_badge_url',
+      description:
+        'Build the shields.io badge URL and Markdown line from a SkillEvaluator score and grade.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          score: { type: 'number', description: 'overall_score, 0-100' },
+          grade: { type: 'string', description: 'letter grade A-F' },
+          label: { type: 'string', description: 'left-hand text, defaults to SkillEvaluator' },
+          link: { type: 'string', description: 'optional URL the badge links to' },
+        },
+        required: ['score', 'grade'],
+      },
+      annotations: { readOnlyHint: true },
+      execute: async ({ score, grade, label, link }) => {
+        const L = label || 'SkillEvaluator';
+        const M = defaultMessage(grade, score);
+        const url = shieldsUrl({ label: L, message: M, color: gradeColor(grade), style: 'flat' });
+        const markdown = link ? `[![${L}](${url})](${link})` : `![${L}](${url})`;
+        return { content: [{ type: 'text', text: JSON.stringify({ url, markdown }, null, 2) }] };
+      },
+    });
+    reg({
+      name: 'parse_report',
+      description: 'Parse a SkillEvaluator JSON report into { skill, score, grade }.',
+      inputSchema: {
+        type: 'object',
+        properties: { json: { type: 'string', description: 'the report JSON as text' } },
+        required: ['json'],
+      },
+      annotations: { readOnlyHint: true },
+      execute: async ({ json }) => ({
+        content: [{ type: 'text', text: JSON.stringify(parseReport(json)) }],
+      }),
+    });
+    reg({
+      name: 'set_badge',
+      description: 'Set the badge shown in the UI: label, message, color, style.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          message: { type: 'string' },
+          color: { type: 'string', description: 'named colour or #hex' },
+          style: { type: 'string', description: 'flat | flat-square | plastic | for-the-badge | social' },
+        },
+      },
+      execute: async (a) => {
+        const c = live.current;
+        if (a.label != null) c.setLabel(a.label);
+        if (a.message != null) c.setMessage(a.message);
+        if (a.color != null) c.setColor(a.color);
+        if (a.style != null) c.setStyle(a.style);
+        return { content: [{ type: 'text', text: 'badge updated' }] };
+      },
+    });
+    reg({
+      name: 'list_saved_badges',
+      description: 'List the badges saved in this app.',
+      inputSchema: { type: 'object', properties: {} },
+      annotations: { readOnlyHint: true },
+      execute: async () => ({
+        content: [{ type: 'text', text: JSON.stringify(live.current.badges) }],
+      }),
+    });
+    reg({
+      name: 'save_current_badge',
+      description: 'Save the badge currently shown in the UI.',
+      inputSchema: { type: 'object', properties: {} },
+      execute: async () => {
+        live.current.saveBadge();
+        return { content: [{ type: 'text', text: 'saved' }] };
+      },
+    });
+    setAgent({ supported: true, tools: AGENT_TOOLS.map((t) => t.name) });
+    return () => ac.abort();
   }, []);
 
   // Debounced save; a 409 means another tab wrote first, so this tab stops autosaving.
@@ -400,6 +507,38 @@ export default function App() {
                 </li>
               ))}
             </ul>
+          </div>
+
+          <div className="card">
+            <h2>For agents</h2>
+            <p className="hint">
+              This page publishes its actions as <strong>WebMCP</strong> tools on{' '}
+              <code>document.modelContext</code>
+              {agent.supported
+                ? ` — ${agent.tools.length} registered, discoverable with getTools().`
+                : ' — not available in this browser (needs Chrome with the WebMCP flag).'}{' '}
+              The same guide is served at{' '}
+              <a href="/llms.txt" target="_blank" rel="noreferrer">
+                /llms.txt
+              </a>
+              .
+            </p>
+            <ul className="tools">
+              {AGENT_TOOLS.map((t) => (
+                <li key={t.name}>
+                  <code>{t.name}</code>
+                  <span>{t.description}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="row">
+              <button className="btn" onClick={() => copy(AGENT_INSTRUCTIONS, 'agent')}>
+                {copied === 'agent' ? 'Copied ✓' : 'Copy agent guide'}
+              </button>
+              <a className="btn ghost" href="/llms.txt" target="_blank" rel="noreferrer">
+                Open /llms.txt
+              </a>
+            </div>
           </div>
         </section>
       </main>
