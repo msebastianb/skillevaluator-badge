@@ -1,5 +1,7 @@
 # skillevaluator-badge
 
+**Live:** https://msebastianb.github.io/skillevaluator-badge/
+
 A static web app that turns a [SkillEvaluator](https://github.com/msebastianb/SkillEvaluator) report
 into a **shields.io-style badge** for a README.
 
