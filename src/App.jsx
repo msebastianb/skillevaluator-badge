@@ -357,43 +357,66 @@ export default function App() {
                 {SWATCHES.map((name) => (
                   <button
                     key={name}
+                    type="button"
                     title={name}
-                    className={NAMED[name] === color ? 'sw on' : 'sw'}
-                    style={{ background: NAMED[name] }}
+                    aria-label={`Color ${name}`}
+                    className={NAMED[name] === color.toLowerCase() ? 'sw on' : 'sw'}
+                    style={{ '--c': NAMED[name] }}
                     onClick={() => setColor(NAMED[name])}
                   />
                 ))}
-                <input
-                  type="color"
-                  value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#4c1'}
-                  onChange={(e) => setColor(e.target.value)}
-                />
+                <label
+                  className={`sw custom${
+                    SWATCHES.every((n) => NAMED[n] !== color.toLowerCase()) ? ' on' : ''
+                  }`}
+                  title="Custom color"
+                >
+                  <input
+                    type="color"
+                    aria-label="Custom color"
+                    value={/^#[0-9a-f]{6}$/i.test(color) ? color : '#4c1'}
+                    onChange={(e) => setColor(e.target.value)}
+                  />
+                </label>
                 <input
                   className="hex"
                   value={color}
                   onChange={(e) => setColor(e.target.value)}
                   spellCheck={false}
+                  aria-label="Color hex value"
                 />
               </div>
             </div>
             <div className="field">
               <span>Label color</span>
               <div className="swatches">
-                <button
-                  className={labelColor === '#555' ? 'sw on' : 'sw'}
-                  style={{ background: '#555' }}
-                  onClick={() => setLabelColor('#555')}
-                />
-                <button
-                  className={labelColor === '#333' ? 'sw on' : 'sw'}
-                  style={{ background: '#333' }}
-                  onClick={() => setLabelColor('#333')}
-                />
-                <input
-                  type="color"
-                  value={/^#[0-9a-f]{6}$/i.test(labelColor) ? labelColor : '#555'}
-                  onChange={(e) => setLabelColor(e.target.value)}
-                />
+                {[
+                  ['#555', 'Grey'],
+                  ['#333', 'Charcoal'],
+                ].map(([hex, name]) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    title={name}
+                    aria-label={`Label color ${name}`}
+                    className={labelColor.toLowerCase() === hex ? 'sw on' : 'sw'}
+                    style={{ '--c': hex }}
+                    onClick={() => setLabelColor(hex)}
+                  />
+                ))}
+                <label
+                  className={`sw custom${
+                    ['#555', '#333'].includes(labelColor.toLowerCase()) ? '' : ' on'
+                  }`}
+                  title="Custom label color"
+                >
+                  <input
+                    type="color"
+                    aria-label="Custom label color"
+                    value={/^#[0-9a-f]{6}$/i.test(labelColor) ? labelColor : '#555'}
+                    onChange={(e) => setLabelColor(e.target.value)}
+                  />
+                </label>
               </div>
             </div>
           </div>
