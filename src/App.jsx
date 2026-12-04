@@ -26,7 +26,6 @@ export default function App() {
   const [tab, setTab] = useState('url');
   const [copied, setCopied] = useState('');
   const [badges, setBadges] = useState([]);
-  const [status, setStatus] = useState('local');
 
   const saveTimer = useRef(null);
   // Latest render's values and setters, so the WebMCP tools (registered once) never read stale state.
@@ -42,7 +41,7 @@ export default function App() {
       const raw = localStorage.getItem(STORAGE_KEY);
       setBadges(raw ? JSON.parse(raw) : []);
     } catch {
-      setStatus('error');
+      // localStorage unavailable (e.g. private mode): start with an empty list.
     }
   }, []);
 
@@ -147,10 +146,8 @@ export default function App() {
     saveTimer.current = setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(nextBadges));
-        setStatus('saved');
-        setTimeout(() => setStatus('local'), 1200);
       } catch {
-        setStatus('error');
+        // localStorage unavailable (e.g. private mode): the list stays in memory.
       }
     }, 300);
   }
@@ -260,9 +257,6 @@ export default function App() {
           <span className="dot" />
           <h1>SkillEvaluator badge</h1>
         </div>
-        <span className="status" data-state={status}>
-          {status}
-        </span>
       </header>
 
       <main className="grid">
